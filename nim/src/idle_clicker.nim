@@ -1,10 +1,10 @@
 import raylib
-from ./game/run as game import run, WINDOW_W, WINDOW_H
+import ./game/run
 
 proc main() =
-  initWindow(game.WINDOW_W, game.WINDOW_H, "Idle Clicker")
+  initWindow(WindowW, WindowH, "Idle Clicker")
   setTargetFps(60)
-  game.run()
+  run()
   closeWindow()
 
 when isMainModule:

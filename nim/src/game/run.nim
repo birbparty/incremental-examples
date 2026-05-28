@@ -3,126 +3,137 @@ import std/strformat
 import ./ui_helpers
 
 const
-  WINDOW_W*: int32 = 800
-  WINDOW_H*: int32 = 600
+  WindowW*: int32 = 800
+  WindowH*: int32 = 600
 
-  TITLE_Y:    int32 = 30
-  CURRENCY_Y: int32 = 90
-  PASSIVE_Y:  int32 = 140
+  TitleY:    int32 = 30
+  CurrencyY: int32 = 90
+  PassiveY:  int32 = 140
 
-  CLICK_COST_INIT:   int32 = 10
-  PASSIVE_COST_INIT: int32 = 25
+  ClickCostInit:   int32 = 10
+  PassiveCostInit: int32 = 25
 
-  CLICK_BUTTON    = Rectangle(x: 80,  y: 220, width: 240, height: 240)
-  CLICK_UPGRADE   = Rectangle(x: 400, y: 220, width: 320, height: 110)
-  PASSIVE_UPGRADE = Rectangle(x: 400, y: 350, width: 320, height: 110)
+  ClickButton    = Rectangle(x: 80,  y: 220, width: 240, height: 240)
+  ClickUpgrade   = Rectangle(x: 400, y: 220, width: 320, height: 110)
+  PassiveUpgrade = Rectangle(x: 400, y: 350, width: 320, height: 110)
 
-  COIN_FRAMES:     int32   = 8
-  COIN_FRAME_W:    float32 = 128.0
-  COIN_FRAME_H:    float32 = 128.0
-  COIN_FRAME_TIME: float64 = 0.06
-  COIN_SHEET_PATH          = "../assets/coin_sheet.png"
+  CoinFrames:     int32   = 8
+  CoinFrameW:    float32 = 128.0
+  CoinFrameH:    float32 = 128.0
+  CoinFrameTime: float64 = 0.06
+  CoinSheetPath          = "../assets/coin_sheet.png"
 
-  COIN_DEST = Rectangle(x: 125, y: 232, width: 150, height: 150)
+  CoinDest = Rectangle(x: 125, y: 232, width: 150, height: 150)
 
-proc nextCost(c: int32): int32 =
+type
+  Game = object
+    currency:    int64
+    clickPower:  int32
+    passiveRate: int32
+    clickCost:   int32
+    passiveCost: int32
+    accumulator: float64
+    coin:        Texture2D
+    animPlaying: bool
+    animFrame:   int32
+    animTimer:   float64
+
+func nextCost(c: int32): int32 =
   (c * 3) div 2
 
+proc initGame(): Game =
+  result = Game(
+    clickPower:  1,
+    clickCost:   ClickCostInit,
+    passiveCost: PassiveCostInit,
+    coin:        loadTexture(CoinSheetPath),
+  )
+
+proc update(g: var Game; dt: float32) =
+  g.accumulator += float64(dt) * float64(g.passiveRate)
+  while g.accumulator >= 1.0:
+    g.currency += 1
+    g.accumulator -= 1.0
+
+  if g.animPlaying:
+    g.animTimer += float64(dt)
+    while g.animTimer >= CoinFrameTime:
+      g.animTimer -= CoinFrameTime
+      g.animFrame += 1
+      if g.animFrame >= CoinFrames:
+        g.animFrame = CoinFrames - 1
+        g.animPlaying = false
+        g.currency += int64(g.clickPower)
+        break
+
+  let mouse = getMousePosition()
+  if isMouseButtonPressed(MouseButton.Left):
+    if checkCollisionPointRec(mouse, ClickButton):
+      g.animPlaying = true
+      g.animFrame = 0
+      g.animTimer = 0.0
+    elif checkCollisionPointRec(mouse, ClickUpgrade) and
+         g.currency >= int64(g.clickCost):
+      g.currency -= int64(g.clickCost)
+      g.clickPower += 1
+      g.clickCost = nextCost(g.clickCost)
+    elif checkCollisionPointRec(mouse, PassiveUpgrade) and
+         g.currency >= int64(g.passiveCost):
+      g.currency -= int64(g.passiveCost)
+      g.passiveRate += 1
+      g.passiveCost = nextCost(g.passiveCost)
+
+proc draw(g: Game) =
+  beginDrawing()
+  clearBackground(RayWhite)
+
+  drawCenteredText("Idle Clicker",
+                   0'i32, WindowW, TitleY, FontTitle, DarkGray)
+
+  drawCenteredText(&"Currency: {g.currency}",
+                   0'i32, WindowW, CurrencyY, FontLarge, Black)
+
+  drawCenteredText(&"+{g.passiveRate}/sec",
+                   0'i32, WindowW, PassiveY, FontMedium, DarkGreen)
+
+  drawRectangle(
+    int32(ClickButton.x), int32(ClickButton.y),
+    int32(ClickButton.width), int32(ClickButton.height),
+    Green)
+  drawRectangleLines(ClickButton, 3.0'f32, DarkGreen)
+  let coinSrc = Rectangle(
+    x: float32(g.animFrame) * CoinFrameW, y: 0,
+    width: CoinFrameW, height: CoinFrameH)
+  drawTexture(g.coin, coinSrc, CoinDest, Vector2(x: 0, y: 0), 0.0'f32, White)
+  block:
+    let topY = 388'i32
+    let cx  = int32(ClickButton.x)
+    let cw  = int32(ClickButton.width)
+    drawCenteredText("CLICK",            cx, cw, topY,              FontTitle, Black)
+    drawCenteredText(&"(+{g.clickPower})", cx, cw, topY + FontTitle, FontLarge, Black)
+
+  let clickAffordable = g.currency >= int64(g.clickCost)
+  drawUpgradeButton(
+    ClickUpgrade,
+    "Click Power",
+    &"Level: {g.clickPower}",
+    "+1 per click",
+    &"Cost: {g.clickCost}",
+    clickAffordable)
+
+  let passiveAffordable = g.currency >= int64(g.passiveCost)
+  drawUpgradeButton(
+    PassiveUpgrade,
+    "Passive Income",
+    &"Level: {g.passiveRate}",
+    "+1 per second",
+    &"Cost: {g.passiveCost}",
+    passiveAffordable)
+
+  endDrawing()
+
 proc run*() =
-  var
-    currency:    int64   = 0
-    clickPower:  int32   = 1
-    passiveRate: int32   = 0
-    clickCost:   int32   = CLICK_COST_INIT
-    passiveCost: int32   = PASSIVE_COST_INIT
-    accumulator: float64 = 0.0
-
-  let coin = loadTexture(COIN_SHEET_PATH)
-  var
-    animPlaying = false
-    animFrame: int32 = 0
-    animTimer: float64 = 0.0
-
+  var g = initGame()
   while not windowShouldClose():
-    let dt = getFrameTime()
-
-    accumulator += float64(dt) * float64(passiveRate)
-    while accumulator >= 1.0:
-      currency += 1
-      accumulator -= 1.0
-
-    if animPlaying:
-      animTimer += float64(dt)
-      while animTimer >= COIN_FRAME_TIME:
-        animTimer -= COIN_FRAME_TIME
-        animFrame += 1
-        if animFrame >= COIN_FRAMES:
-          animFrame = COIN_FRAMES - 1
-          animPlaying = false
-          currency += int64(clickPower)
-          break
-
-    let mouse = getMousePosition()
-    if isMouseButtonPressed(MouseButton.Left):
-      if checkCollisionPointRec(mouse, CLICK_BUTTON):
-        animPlaying = true
-        animFrame = 0
-        animTimer = 0.0
-      elif checkCollisionPointRec(mouse, CLICK_UPGRADE) and
-           currency >= int64(clickCost):
-        currency -= int64(clickCost)
-        clickPower += 1
-        clickCost = nextCost(clickCost)
-      elif checkCollisionPointRec(mouse, PASSIVE_UPGRADE) and
-           currency >= int64(passiveCost):
-        currency -= int64(passiveCost)
-        passiveRate += 1
-        passiveCost = nextCost(passiveCost)
-
-    beginDrawing()
-    clearBackground(RayWhite)
-
-    drawCenteredText("Idle Clicker",
-                     0'i32, WINDOW_W, TITLE_Y, FONT_TITLE, DarkGray)
-
-    drawCenteredText(&"Currency: {currency}",
-                     0'i32, WINDOW_W, CURRENCY_Y, FONT_LARGE, Black)
-
-    drawCenteredText(&"+{passiveRate}/sec",
-                     0'i32, WINDOW_W, PASSIVE_Y, FONT_MEDIUM, DarkGreen)
-
-    drawRectangle(
-      int32(CLICK_BUTTON.x), int32(CLICK_BUTTON.y),
-      int32(CLICK_BUTTON.width), int32(CLICK_BUTTON.height),
-      Green)
-    drawRectangleLines(CLICK_BUTTON, 3.0'f32, DarkGreen)
-    let coinSrc = Rectangle(
-      x: float32(animFrame) * COIN_FRAME_W, y: 0,
-      width: COIN_FRAME_W, height: COIN_FRAME_H)
-    drawTexture(coin, coinSrc, COIN_DEST, Vector2(x: 0, y: 0), 0.0'f32, White)
-    block:
-      let topY = 388'i32
-      let cx  = int32(CLICK_BUTTON.x)
-      let cw  = int32(CLICK_BUTTON.width)
-      drawCenteredText("CLICK",            cx, cw, topY,              FONT_TITLE, Black)
-      drawCenteredText(&"(+{clickPower})", cx, cw, topY + FONT_TITLE, FONT_LARGE, Black)
-
-    let clickAffordable = currency >= int64(clickCost)
-    drawUpgradeButton(
-      CLICK_UPGRADE,
-      "Click Power",
-      &"Level: {clickPower}",
-      "+1 per click",
-      &"Cost: {clickCost}",
-      clickAffordable)
-
-    let passiveAffordable = currency >= int64(passiveCost)
-    drawUpgradeButton(
-      PASSIVE_UPGRADE,
-      "Passive Income",
-      &"Level: {passiveRate}",
-      "+1 per second",
-      &"Cost: {passiveCost}",
-      passiveAffordable)
-
-    endDrawing()
+    g.update(getFrameTime())
+    g.draw()

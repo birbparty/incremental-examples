@@ -1,10 +1,10 @@
 import raylib
 
 const
-  FONT_TITLE*:  int32 = 36
-  FONT_LARGE*:  int32 = 28
-  FONT_MEDIUM*: int32 = 20
-  FONT_SMALL*:  int32 = 18
+  FontTitle*:  int32 = 36
+  FontLarge*:  int32 = 28
+  FontMedium*: int32 = 20
+  FontSmall*:  int32 = 18
 
 proc drawCenteredText*(text: string;
                       containerX, containerW, y, fontSize: int32;
@@ -26,8 +26,8 @@ proc drawUpgradeButton*(
 
   let x = int32(rec.x) + 12'i32
   var y = int32(rec.y) + 4'i32
-  drawText(title,      x, y, FONT_MEDIUM, Black);    y += FONT_MEDIUM + 4
-  drawText(levelLine,  x, y, FONT_SMALL,  DarkGray); y += FONT_SMALL  + 4
-  drawText(effectLine, x, y, FONT_SMALL,  DarkGray); y += FONT_SMALL  + 4
+  drawText(title,      x, y, FontMedium, Black);    y += FontMedium + 4
+  drawText(levelLine,  x, y, FontSmall,  DarkGray); y += FontSmall  + 4
+  drawText(effectLine, x, y, FontSmall,  DarkGray); y += FontSmall  + 4
   let costColor = if affordable: Black else: Red
-  drawText(costLine,   x, y, FONT_SMALL,  costColor)
+  drawText(costLine,   x, y, FontSmall,  costColor)

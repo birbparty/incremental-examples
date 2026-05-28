@@ -2,7 +2,6 @@
 
 #include <raylib.h>
 #include <cstdint>
-#include <cstdio>
 
 #include "ui_helpers.hpp"
 
@@ -27,100 +26,37 @@ inline constexpr const char* COIN_SHEET_PATH = "../assets/coin_sheet.png";
 
 inline constexpr Rectangle COIN_DEST = { 125.0f, 232.0f, 150.0f, 150.0f };
 
+inline constexpr int32_t CLICK_COST_INIT   = 10;
+inline constexpr int32_t PASSIVE_COST_INIT = 25;
+
 inline int32_t next_cost(int32_t c) { return (c * 3) / 2; }
 
-inline void run() {
+// RAII wrapper for a raylib Texture2D.
+class Texture {
+public:
+    explicit Texture(const char* path) : tex_(LoadTexture(path)) {}
+    ~Texture() { UnloadTexture(tex_); }
+    Texture(const Texture&) = delete;
+    Texture& operator=(const Texture&) = delete;
+    const Texture2D& get() const { return tex_; }
+private:
+    Texture2D tex_;
+};
+
+struct GameState {
     int64_t currency     = 0;
     int32_t click_power  = 1;
     int32_t passive_rate = 0;
-    int32_t click_cost   = 10;
-    int32_t passive_cost = 25;
+    int32_t click_cost   = CLICK_COST_INIT;
+    int32_t passive_cost = PASSIVE_COST_INIT;
     double  accumulator  = 0.0;
+    bool    anim_playing = false;
+    int32_t anim_frame   = 0;
+    double  anim_timer   = 0.0;
+};
 
-    Texture2D coin = LoadTexture(COIN_SHEET_PATH);
-    bool   anim_playing = false;
-    int    anim_frame   = 0;
-    double anim_timer   = 0.0;
-
-    while (!WindowShouldClose()) {
-        float dt = GetFrameTime();
-
-        accumulator += (double)dt * (double)passive_rate;
-        while (accumulator >= 1.0) { currency += 1; accumulator -= 1.0; }
-
-        if (anim_playing) {
-            anim_timer += (double)dt;
-            while (anim_timer >= COIN_FRAME_TIME) {
-                anim_timer -= COIN_FRAME_TIME;
-                anim_frame += 1;
-                if (anim_frame >= COIN_FRAMES) {
-                    anim_frame   = COIN_FRAMES - 1;
-                    anim_playing = false;
-                    currency    += click_power;
-                    break;
-                }
-            }
-        }
-
-        Vector2 mouse = GetMousePosition();
-        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-            if (CheckCollisionPointRec(mouse, CLICK_BUTTON)) {
-                anim_playing = true;
-                anim_frame   = 0;
-                anim_timer   = 0.0;
-            } else if (CheckCollisionPointRec(mouse, CLICK_UPGRADE) && currency >= click_cost) {
-                currency    -= click_cost;
-                click_power += 1;
-                click_cost   = next_cost(click_cost);
-            } else if (CheckCollisionPointRec(mouse, PASSIVE_UPGRADE) && currency >= passive_cost) {
-                currency     -= passive_cost;
-                passive_rate += 1;
-                passive_cost  = next_cost(passive_cost);
-            }
-        }
-
-        BeginDrawing();
-        ClearBackground(RAYWHITE);
-
-        draw_centered_text("Idle Clicker", 0, WINDOW_W, TITLE_Y, FONT_TITLE, DARKGRAY);
-
-        char buf[64];
-        std::snprintf(buf, sizeof buf, "Currency: %lld", (long long)currency);
-        draw_centered_text(buf, 0, WINDOW_W, CURRENCY_Y, FONT_LARGE, BLACK);
-
-        std::snprintf(buf, sizeof buf, "+%d/sec", passive_rate);
-        draw_centered_text(buf, 0, WINDOW_W, PASSIVE_Y, FONT_MEDIUM, DARKGREEN);
-
-        DrawRectangle((int)CLICK_BUTTON.x, (int)CLICK_BUTTON.y,
-                      (int)CLICK_BUTTON.width, (int)CLICK_BUTTON.height, GREEN);
-        DrawRectangleLinesEx(CLICK_BUTTON, 3.0f, DARKGREEN);
-
-        Rectangle coin_src = { anim_frame * COIN_FRAME_W, 0.0f, COIN_FRAME_W, COIN_FRAME_H };
-        DrawTexturePro(coin, coin_src, COIN_DEST, Vector2{ 0.0f, 0.0f }, 0.0f, WHITE);
-
-        int top_y = 388;
-        draw_centered_text("CLICK", (int)CLICK_BUTTON.x, (int)CLICK_BUTTON.width,
-                           top_y, FONT_TITLE, BLACK);
-
-        char line2[32];
-        std::snprintf(line2, sizeof line2, "(+%d)", click_power);
-        draw_centered_text(line2, (int)CLICK_BUTTON.x, (int)CLICK_BUTTON.width,
-                           top_y + FONT_TITLE, FONT_LARGE, BLACK);
-
-        char lvl[32], cost[32];
-        std::snprintf(lvl,  sizeof lvl,  "Level: %d", click_power);
-        std::snprintf(cost, sizeof cost, "Cost: %d",  click_cost);
-        draw_upgrade_button(CLICK_UPGRADE, "Click Power", lvl, "+1 per click",
-                            cost, currency >= click_cost);
-
-        std::snprintf(lvl,  sizeof lvl,  "Level: %d", passive_rate);
-        std::snprintf(cost, sizeof cost, "Cost: %d",  passive_cost);
-        draw_upgrade_button(PASSIVE_UPGRADE, "Passive Income", lvl, "+1 per second",
-                            cost, currency >= passive_cost);
-
-        EndDrawing();
-    }
-    UnloadTexture(coin);
-}
+void update(GameState& state, float dt, Vector2 mouse, bool clicked);
+void draw(const GameState& state, const Texture2D& coin);
+void run();
 
 } // namespace game
