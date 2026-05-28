@@ -7,5 +7,5 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(raylib REQUIRED)
 
-add_executable(idle_clicker main.cpp)
+add_executable(idle_clicker main.cpp game/run.cpp)
 target_link_libraries(idle_clicker PRIVATE raylib)

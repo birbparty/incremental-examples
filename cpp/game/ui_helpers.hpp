@@ -19,11 +19,12 @@ inline void draw_upgrade_button(Rectangle r, const char* title,
                                 const char* level_line, const char* effect_line,
                                 const char* cost_line, bool affordable) {
     Color fill = affordable ? SKYBLUE : LIGHTGRAY;
-    DrawRectangle((int)r.x, (int)r.y, (int)r.width, (int)r.height, fill);
+    DrawRectangle(static_cast<int>(r.x), static_cast<int>(r.y),
+                  static_cast<int>(r.width), static_cast<int>(r.height), fill);
     DrawRectangleLinesEx(r, 2.0f, DARKGRAY);
 
-    int x = (int)r.x + 12;
-    int y = (int)r.y + 4;
+    int x = static_cast<int>(r.x) + 12;
+    int y = static_cast<int>(r.y) + 4;
     DrawText(title,       x, y, FONT_MEDIUM, BLACK);          y += FONT_MEDIUM + 4;
     DrawText(level_line,  x, y, FONT_SMALL,  DARKGRAY);       y += FONT_SMALL  + 4;
     DrawText(effect_line, x, y, FONT_SMALL,  DARKGRAY);       y += FONT_SMALL  + 4;
